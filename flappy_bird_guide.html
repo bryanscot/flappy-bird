@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COM 433E — Flappy Bird in Unity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sky: #0a1628;
+    --sky-mid: #0d2040;
+    --sky-light: #1a3a6e;
+    --pipe: #3d9e3d;
+    --pipe-dark: #2d7a2d;
+    --pipe-light: #5abf5a;
+    --bird: #f5c842;
+    --bird-dark: #e6a800;
+    --ground: #c8a96e;
+    --ground-dark: #a07840;
+    --accent: #ff6b35;
+    --accent2: #00d4ff;
+    --accent3: #ff3d7f;
+    --white: #f0f4ff;
+    --muted: #7a8aaa;
+    --code-bg: #060d1a;
+    --code-border: #1e3a5f;
+    --step-bg: #0d1f3c;
+    --card-bg: #0a1a35;
+    --mark-size: 52px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--sky);
+    color: var(--white);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── ANIMATED SKY BACKGROUND ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, rgba(26,58,110,0.6) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 80%, rgba(61,158,61,0.15) 0%, transparent 50%),
+      radial-gradient(ellipse 40% 30% at 60% 30%, rgba(0,212,255,0.08) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── STARS ── */
+  .stars {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .star {
+    position: absolute;
+    width: 2px; height: 2px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 50%;
+    animation: twinkle var(--dur, 3s) infinite var(--delay, 0s);
+  }
+
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.3; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.4); }
+  }
+
+  /* ── FLYING BIRD DECORATION ── */
+  .bird-deco {
+    position: fixed;
+    top: 15%;
+    right: -80px;
+    width: 56px;
+    height: 40px;
+    z-index: 1;
+    animation: flyAcross 18s linear infinite;
+    pointer-events: none;
+  }
+
+  @keyframes flyAcross {
+    0%   { right: -80px; top: 15%; }
+    25%  { top: 10%; }
+    50%  { top: 18%; }
+    75%  { top: 8%; }
+    100% { right: 110%; top: 12%; }
+  }
+
+  .bird-deco svg { width: 100%; height: 100%; filter: drop-shadow(0 0 8px rgba(245,200,66,0.5)); }
+
+  /* ── LAYOUT ── */
+  .wrapper {
+    position: relative;
+    z-index: 2;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 0 2rem 6rem;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    padding: 5rem 0 3rem;
+    text-align: center;
+    position: relative;
+  }
+
+  .hero-tag {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    background: rgba(0,212,255,0.1);
+    border: 1px solid rgba(0,212,255,0.25);
+    padding: 0.35rem 1rem;
+    border-radius: 2rem;
+    margin-bottom: 1.8rem;
+  }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(2.8rem, 7vw, 5.5rem);
+    line-height: 1.0;
+    color: var(--white);
+    margin-bottom: 0.4rem;
+    letter-spacing: -0.02em;
+  }
+
+  .hero h1 span.flap {
+    color: var(--bird);
+    display: inline-block;
+    animation: flap 0.6s ease-in-out infinite alternate;
+  }
+
+  @keyframes flap {
+    from { transform: translateY(0) rotate(-3deg); }
+    to   { transform: translateY(-8px) rotate(3deg); }
+  }
+
+  .hero-sub {
+    font-size: 1.05rem;
+    color: var(--muted);
+    margin: 1.2rem auto 0;
+    max-width: 560px;
+    line-height: 1.65;
+  }
+
+  .hero-meta {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 2rem;
+  }
+
+  .meta-chip {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    padding: 0.4rem 0.9rem;
+    border-radius: 0.3rem;
+    border: 1px solid;
+  }
+
+  .chip-green  { color: var(--pipe-light); border-color: rgba(90,191,90,0.35); background: rgba(61,158,61,0.1); }
+  .chip-yellow { color: var(--bird); border-color: rgba(245,200,66,0.35); background: rgba(245,200,66,0.08); }
+  .chip-blue   { color: var(--accent2); border-color: rgba(0,212,255,0.3); background: rgba(0,212,255,0.08); }
+  .chip-red    { color: #ff6b6b; border-color: rgba(255,107,107,0.3); background: rgba(255,107,107,0.08); }
+
+  /* ── MARKS TOTAL ── */
+  .marks-banner {
+    background: linear-gradient(135deg, rgba(61,158,61,0.2), rgba(0,212,255,0.1));
+    border: 1px solid rgba(90,191,90,0.3);
+    border-radius: 1rem;
+    padding: 1.2rem 2rem;
+    margin: 2.5rem 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .marks-banner .label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+
+  .marks-banner .total {
+    font-family: 'Syne', sans-serif;
+    font-size: 2rem;
+    font-weight: 800;
+    color: var(--pipe-light);
+  }
+
+  .marks-banner .due {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    text-align: right;
+  }
+
+  /* ── NAV PILLS ── */
+  .toc {
+    background: rgba(13,32,64,0.8);
+    border: 1px solid rgba(30,58,95,0.8);
+    border-radius: 1rem;
+    padding: 1.5rem;
+    margin-bottom: 4rem;
+    backdrop-filter: blur(12px);
+  }
+
+  .toc-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    margin-bottom: 1rem;
+  }
+
+  .toc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 0.5rem;
+  }
+
+  .toc-item {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: 0.5rem;
+    background: rgba(10,26,53,0.8);
+    border: 1px solid rgba(30,58,95,0.5);
+    text-decoration: none;
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+
+  .toc-item:hover {
+    background: rgba(61,158,61,0.15);
+    border-color: rgba(90,191,90,0.4);
+    transform: translateX(3px);
+  }
+
+  .toc-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--pipe-light);
+    min-width: 24px;
+  }
+
+  .toc-label {
+    font-size: 0.82rem;
+    color: var(--white);
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  .toc-mark {
+    margin-left: auto;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--bird);
+    white-space: nowrap;
+  }
+
+  /* ── SECTION BLOCK ── */
+  .section {
+    margin-bottom: 5rem;
+    scroll-margin-top: 2rem;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.2rem;
+    margin-bottom: 1.8rem;
+  }
+
+  .section-num {
+    flex-shrink: 0;
+    width: var(--mark-size);
+    height: var(--mark-size);
+    background: linear-gradient(135deg, var(--pipe), var(--pipe-dark));
+    border-radius: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.3rem;
+    color: white;
+    box-shadow: 0 4px 20px rgba(61,158,61,0.4);
+    position: relative;
+  }
+
+  .section-num::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 0.9rem;
+    border: 1px solid rgba(90,191,90,0.4);
+    pointer-events: none;
+  }
+
+  .section-title-group { flex: 1; }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.55rem;
+    color: var(--white);
+    line-height: 1.2;
+  }
+
+  .section-desc {
+    font-size: 0.88rem;
+    color: var(--muted);
+    margin-top: 0.3rem;
+  }
+
+  .mark-badge {
+    flex-shrink: 0;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--bird);
+    background: rgba(245,200,66,0.1);
+    border: 1px solid rgba(245,200,66,0.3);
+    padding: 0.25rem 0.7rem;
+    border-radius: 2rem;
+    align-self: flex-start;
+    margin-top: 0.4rem;
+  }
+
+  /* ── STEP CARD ── */
+  .step-card {
+    background: var(--step-bg);
+    border: 1px solid rgba(30,58,95,0.7);
+    border-radius: 0.9rem;
+    padding: 1.4rem 1.6rem;
+    margin-bottom: 1.2rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .step-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: linear-gradient(to bottom, var(--pipe-light), var(--pipe));
+    border-radius: 0 0 0 0.9rem;
+  }
+
+  .step-card:hover { border-color: rgba(90,191,90,0.4); }
+
+  .step-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--pipe-light);
+    margin-bottom: 0.55rem;
+  }
+
+  .step-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--white);
+    margin-bottom: 0.7rem;
+  }
+
+  .step-body {
+    font-size: 0.9rem;
+    color: #c8d4ee;
+    line-height: 1.7;
+  }
+
+  .step-body strong { color: var(--white); font-weight: 500; }
+  .step-body em { color: var(--bird); font-style: normal; }
+
+  /* ── INLINE CODE ── */
+  code {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8em;
+    background: rgba(0,212,255,0.12);
+    color: var(--accent2);
+    padding: 0.15em 0.45em;
+    border-radius: 0.3em;
+    border: 1px solid rgba(0,212,255,0.2);
+  }
+
+  /* ── CODE BLOCK ── */
+  .code-block {
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 0.9rem;
+    overflow: hidden;
+    margin: 1.2rem 0;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  .code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.7rem 1.2rem;
+    background: rgba(30,58,95,0.4);
+    border-bottom: 1px solid var(--code-border);
+  }
+
+  .code-filename {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--pipe-light);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .code-filename::before {
+    content: '';
+    width: 8px; height: 8px;
+    background: var(--pipe-light);
+    border-radius: 50%;
+  }
+
+  .code-lang {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .code-dots {
+    display: flex;
+    gap: 5px;
+  }
+  .code-dots span {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+  .dot-r { background: #ff5f57; }
+  .dot-y { background: #febc2e; }
+  .dot-g { background: #28c840; }
+
+  pre {
+    padding: 1.4rem 1.4rem;
+    overflow-x: auto;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    line-height: 1.75;
+    color: #cdd3e8;
+    tab-size: 4;
+  }
+
+  /* Syntax colours */
+  .kw  { color: #c792ea; }   /* keywords */
+  .ty  { color: #82aaff; }   /* types */
+  .fn  { color: #82aaff; }   /* functions */
+  .st  { color: #c3e88d; }   /* strings */
+  .nu  { color: #f78c6c; }   /* numbers */
+  .cm  { color: #546e7a; font-style: italic; } /* comments */
+  .at  { color: #ffcb6b; }   /* attributes */
+  .va  { color: #eeffff; }   /* variables */
+  .op  { color: #89ddff; }   /* operators */
+
+  /* ── CALLOUT ── */
+  .callout {
+    display: flex;
+    gap: 0.9rem;
+    background: rgba(0,212,255,0.07);
+    border: 1px solid rgba(0,212,255,0.25);
+    border-left: 3px solid var(--accent2);
+    border-radius: 0.7rem;
+    padding: 1rem 1.2rem;
+    margin: 1rem 0;
+  }
+
+  .callout.warn {
+    background: rgba(255,107,53,0.08);
+    border-color: rgba(255,107,53,0.25);
+    border-left-color: var(--accent);
+  }
+
+  .callout.success {
+    background: rgba(61,158,61,0.08);
+    border-color: rgba(90,191,90,0.25);
+    border-left-color: var(--pipe-light);
+  }
+
+  .callout-icon { font-size: 1rem; flex-shrink: 0; margin-top: 0.05rem; }
+
+  .callout-body {
+    font-size: 0.86rem;
+    color: #bbc8e8;
+    line-height: 1.65;
+  }
+  .callout-body strong { color: var(--white); }
+
+  /* ── INSPECTOR TABLE ── */
+  .inspector {
+    background: rgba(6,13,26,0.9);
+    border: 1px solid var(--code-border);
+    border-radius: 0.8rem;
+    overflow: hidden;
+    margin: 1rem 0;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+  }
+
+  .inspector-header {
+    background: rgba(30,58,95,0.5);
+    padding: 0.5rem 1rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 0.65rem;
+    border-bottom: 1px solid var(--code-border);
+  }
+
+  .inspector-row {
+    display: flex;
+    border-bottom: 1px solid rgba(30,58,95,0.4);
+  }
+
+  .inspector-row:last-child { border-bottom: none; }
+  .inspector-row:nth-child(even) { background: rgba(13,32,64,0.4); }
+
+  .inspector-key {
+    padding: 0.5rem 1rem;
+    color: var(--muted);
+    flex: 0 0 52%;
+    border-right: 1px solid rgba(30,58,95,0.4);
+  }
+
+  .inspector-val {
+    padding: 0.5rem 1rem;
+    color: var(--accent2);
+    flex: 1;
+  }
+
+  .inspector-val.green { color: var(--pipe-light); }
+  .inspector-val.yellow { color: var(--bird); }
+  .inspector-val.red { color: #ff6b6b; }
+
+  /* ── STEPS NUMBERED LIST ── */
+  .steps-list {
+    counter-reset: step-counter;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    margin: 1rem 0;
+  }
+
+  .steps-list li {
+    counter-increment: step-counter;
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    font-size: 0.9rem;
+    color: #c8d4ee;
+    line-height: 1.65;
+  }
+
+  .steps-list li::before {
+    content: counter(step-counter);
+    flex-shrink: 0;
+    width: 26px; height: 26px;
+    background: linear-gradient(135deg, var(--pipe), var(--pipe-dark));
+    color: white;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.75rem;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 0.1rem;
+  }
+
+  /* ── DIVIDER ── */
+  .section-divider {
+    height: 1px;
+    background: linear-gradient(to right, transparent, rgba(61,158,61,0.4), rgba(0,212,255,0.3), transparent);
+    margin: 3rem 0;
+  }
+
+  /* ── PIPE VISUAL ── */
+  .pipe-visual {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3rem;
+    padding: 2.5rem;
+    background: rgba(10,22,40,0.6);
+    border: 1px dashed rgba(61,158,61,0.3);
+    border-radius: 1rem;
+    margin: 1.5rem 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .pipe-visual-bg {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, #87ceeb22, #4a7c3422);
+  }
+
+  .pipe-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  .pipe-top, .pipe-bottom {
+    width: 52px;
+    background: linear-gradient(to right, var(--pipe-dark), var(--pipe), var(--pipe-light), var(--pipe));
+    border-radius: 2px;
+  }
+
+  .pipe-top { height: 80px; }
+  .pipe-cap-top {
+    width: 64px; height: 14px;
+    background: linear-gradient(to right, var(--pipe-dark), var(--pipe), var(--pipe-light));
+    border-radius: 3px 3px 0 0;
+  }
+
+  .pipe-gap {
+    height: 56px;
+    display: flex;
+    align-items: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--bird);
+    padding: 0 0.3rem;
+    border: 1px dashed rgba(245,200,66,0.4);
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  .pipe-cap-bottom {
+    width: 64px; height: 14px;
+    background: linear-gradient(to right, var(--pipe-dark), var(--pipe), var(--pipe-light));
+    border-radius: 0 0 3px 3px;
+  }
+
+  .pipe-bottom { height: 80px; }
+
+  .vis-bird {
+    position: relative;
+    z-index: 1;
+    animation: visBirdFlap 0.5s ease-in-out infinite alternate;
+  }
+
+  @keyframes visBirdFlap {
+    from { transform: translateY(-5px) rotate(-8deg); }
+    to   { transform: translateY(5px) rotate(8deg); }
+  }
+
+  /* ── FULL-WIDTH SCORE SECTION ── */
+  .full-code {
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 0.9rem;
+    overflow: hidden;
+    margin: 1.2rem 0;
+  }
+
+  /* ── FOOTER ── */
+  .footer {
+    text-align: center;
+    padding: 3rem 0;
+    border-top: 1px solid rgba(30,58,95,0.5);
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .footer a { color: var(--pipe-light); text-decoration: none; }
+
+  /* ── PRINT ── */
+  @media print {
+    body { background: white; color: #111; }
+    body::before, .stars, .bird-deco { display: none; }
+    .code-block, .inspector { border-color: #ccc; }
+    pre { background: #f5f5f5; color: #111; }
+  }
+
+  /* ── SCROLL REVEAL ── */
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.6s ease, transform 0.6s ease; }
+  .reveal.visible { opacity: 1; transform: none; }
+</style>
+</head>
+<body>
+
+<!-- Stars -->
+<div class="stars" id="stars"></div>
+
+<!-- Flying bird -->
+<div class="bird-deco">
+  <svg viewBox="0 0 56 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="28" cy="22" rx="18" ry="12" fill="#f5c842"/>
+    <ellipse cx="28" cy="22" rx="18" ry="12" fill="url(#birdGrad)"/>
+    <ellipse cx="38" cy="19" rx="7" ry="5" fill="#fff"/>
+    <circle cx="42" cy="18" r="3" fill="#333"/>
+    <circle cx="43" cy="17.5" r="1" fill="#fff"/>
+    <polygon points="46,20 52,18 46,22" fill="#ff6b35"/>
+    <path d="M16 16 Q20 8 28 12" stroke="#e6a800" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M20 14 Q24 6 30 10" stroke="#f5c842" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+    <defs>
+      <linearGradient id="birdGrad" x1="10" y1="10" x2="46" y2="34">
+        <stop offset="0%" stop-color="#f5c842"/>
+        <stop offset="100%" stop-color="#e6a800"/>
+      </linearGradient>
+    </defs>
+  </svg>
+</div>
+
+<div class="wrapper">
+
+  <!-- ══════════════════════════════ HERO ══════════════════════════════ -->
+  <div class="hero">
+    <div class="hero-tag">COM 433E · Game Design and Development · KaRU</div>
+    <h1><span class="flap">🐦</span> Flappy Bird<br>in Unity 2D</h1>
+    <p class="hero-sub">A complete step-by-step implementation guide for the COM 433E Assignment 1 &amp; 2. Build every system from scratch — physics, pipes, scoring, and UI.</p>
+    <div class="hero-meta">
+      <span class="meta-chip chip-blue">Unity 2022 LTS+</span>
+      <span class="meta-chip chip-green">C# Scripting</span>
+      <span class="meta-chip chip-yellow">2D Physics</span>
+      <span class="meta-chip chip-red">Due: 14 May 2026</span>
+    </div>
+  </div>
+
+  <!-- Marks banner -->
+  <div class="marks-banner reveal">
+    <div>
+      <div class="label">Assignment Total</div>
+      <div class="total">10 Marks</div>
+    </div>
+    <div style="text-align:center">
+      <div class="label">Submission</div>
+      <div style="color: var(--white); font-family:'Syne',sans-serif; font-weight:700; font-size:1.1rem; margin-top:0.3rem">ODeL Portal</div>
+    </div>
+    <div>
+      <div class="label">Deadline</div>
+      <div class="due">14 May 2026<br>Individual — Simulation</div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════ TOC ══════════════════════════════ -->
+  <nav class="toc reveal">
+    <div class="toc-title">Contents — Jump to Section</div>
+    <div class="toc-grid">
+      <a class="toc-item" href="#s1"><span class="toc-num">01</span><span class="toc-label">Project Setup</span><span class="toc-mark">1 mark</span></a>
+      <a class="toc-item" href="#s2"><span class="toc-num">02</span><span class="toc-label">Scrolling Background</span><span class="toc-mark">1 mark</span></a>
+      <a class="toc-item" href="#s3"><span class="toc-num">03</span><span class="toc-label">Player & Animation</span><span class="toc-mark">2 marks</span></a>
+      <a class="toc-item" href="#s4"><span class="toc-num">04</span><span class="toc-label">Physics & Controls</span><span class="toc-mark">2 marks</span></a>
+      <a class="toc-item" href="#s5"><span class="toc-num">05</span><span class="toc-label">Floor & Collisions</span><span class="toc-mark">1 mark</span></a>
+      <a class="toc-item" href="#s6"><span class="toc-num">06</span><span class="toc-label">Pipes System</span><span class="toc-mark">1.5 marks</span></a>
+      <a class="toc-item" href="#s7"><span class="toc-num">07</span><span class="toc-label">Pipe Spawning</span><span class="toc-mark">1 mark</span></a>
+      <a class="toc-item" href="#s8"><span class="toc-num">08</span><span class="toc-label">Scoring System</span><span class="toc-mark">0.75 mark</span></a>
+      <a class="toc-item" href="#s9"><span class="toc-num">09</span><span class="toc-label">User Interface</span><span class="toc-mark">0.75 mark</span></a>
+    </div>
+  </nav>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SECTION 1 — PROJECT SETUP
+  ══════════════════════════════════════════════════════════ -->
+  <section class="section reveal" id="s1">
+    <div class="section-header">
+      <div class="section-num">1</div>
+      <div class="section-title-group">
+        <div class="section-title">Project Setup &amp; Asset Organization</div>
+        <div class="section-desc">Creating the Unity 2D project and structuring your folder hierarchy</div>
+      </div>
+      <div class="mark-badge">1 mark</div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 1 · Create Project</div>
+      <div class="step-title">Creating the Unity 2D Project</div>
+      <ol class="steps-list">
+        <li>Open <strong>Unity Hub</strong>. Click <strong>New Project</strong>.</li>
+        <li>Select the <em>2D (Built-in Render Pipeline)</em> template.</li>
+        <li>Name it <code>FlappyBird</code> and choose a save location.</li>
+        <li>Click <strong>Create Project</strong> and wait for Unity to initialise.</li>
+        <li>In the top menu, go to <strong>Edit → Project Settings → Physics 2D</strong>. Set <strong>Gravity Y</strong> to <code>-20</code> for snappy feel.</li>
+      </ol>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 2 · Folder Structure</div>
+      <div class="step-title">Organizing Folders in the Project Window</div>
+      <ol class="steps-list">
+        <li>In the <strong>Project</strong> window, right-click <strong>Assets</strong> → <strong>Create → Folder</strong>.</li>
+        <li>Create the following folders:</li>
+      </ol>
+      <div class="inspector">
+        <div class="inspector-header">Assets / folder structure</div>
+        <div class="inspector-row"><div class="inspector-key">Assets/Sprites</div><div class="inspector-val green">Bird sprite sheet, pipe sprites</div></div>
+        <div class="inspector-row"><div class="inspector-key">Assets/Background</div><div class="inspector-val green">Sky, ground textures</div></div>
+        <div class="inspector-row"><div class="inspector-key">Assets/Prefabs</div><div class="inspector-val green">Bird, Pipe, Ground prefabs</div></div>
+        <div class="inspector-row"><div class="inspector-key">Assets/Scripts</div><div class="inspector-val green">All C# scripts</div></div>
+        <div class="inspector-row"><div class="inspector-key">Assets/Audio</div><div class="inspector-val green">Wing flap, score, death sounds</div></div>
+        <div class="inspector-row"><div class="inspector-key">Assets/Animations</div><div class="inspector-val green">Bird fly animator &amp; clips</div></div>
+      </div>
+      <div class="callout success">
+        <span class="callout-icon">✓</span>
+        <div class="callout-body"><strong>Tip:</strong> Download a Flappy Bird sprite sheet from the link in the assignment brief. Any free asset with a bird sprite and a pipe texture works. Import by dragging into the appropriate folders.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SECTION 2 — SCROLLING BACKGROUND
+  ══════════════════════════════════════════════════════════ -->
+  <section class="section reveal" id="s2">
+    <div class="section-header">
+      <div class="section-num">2</div>
+      <div class="section-title-group">
+        <div class="section-title">Infinite Scrolling Background</div>
+        <div class="section-desc">Creating a background quad with an infinite texture scroll effect</div>
+      </div>
+      <div class="mark-badge">1 mark</div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 1 · Background Quad</div>
+      <div class="step-title">Creating and Positioning the Background</div>
+      <ol class="steps-list">
+        <li>In the Hierarchy, right-click → <strong>2D Object → Sprite</strong>. Rename it <code>Background</code>.</li>
+        <li>In the Inspector, set its <strong>Sprite</strong> to your sky/background image.</li>
+        <li>Set the Transform: <strong>Position</strong> <code>(0, 0, 0)</code>, <strong>Scale</strong> to fill the camera (try <code>(10, 6, 1)</code>).</li>
+        <li>Set the Sprite Renderer <strong>Order in Layer</strong> to <code>-10</code> so it renders behind everything.</li>
+        <li>Set the texture <strong>Wrap Mode</strong> to <em>Repeat</em> in its Import Settings (click the texture in Project → Inspector → Wrap Mode → Repeat → Apply).</li>
+      </ol>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 2 · Scroll Script</div>
+      <div class="step-title">BackgroundScroll.cs</div>
+      <div class="step-body">Create a new C# script in <strong>Assets/Scripts</strong> named <code>BackgroundScroll</code> and attach it to the Background GameObject.</div>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+        <div class="code-filename">BackgroundScroll.cs</div>
+        <div class="code-lang">C#</div>
+      </div>
+<pre><span class="kw">using</span> <span class="ty">UnityEngine</span>;
+
+<span class="cm">// Attach to the Background sprite GameObject.
+// Scrolls the material offset to create infinite background motion.</span>
+<span class="kw">public class</span> <span class="ty">BackgroundScroll</span> : <span class="ty">MonoBehaviour</span>
+{
+    <span class="at">[Header("Scroll Settings")]</span>
+    <span class="kw">public</span> <span class="ty">float</span> <span class="va">scrollSpeed</span> = <span class="nu">0.5f</span>;   <span class="cm">// units per second</span>
+
+    <span class="kw">private</span> <span class="ty">Material</span>  <span class="va">_material</span>;
+    <span class="kw">private</span> <span class="ty">float</span>     <span class="va">_offset</span>;
+
+    <span class="kw">void</span> <span class="fn">Start</span>()
+    {
+        <span class="cm">// Get the material from the renderer (creates an instance automatically)</span>
+        <span class="va">_material</span> = <span class="fn">GetComponent</span>&lt;<span class="ty">Renderer</span>&gt;().material;
+    }
+
+    <span class="kw">void</span> <span class="fn">Update</span>()
+    {
+        <span class="cm">// Increment the UV offset each frame to scroll the texture left</span>
+        <span class="va">_offset</span> += <span class="va">scrollSpeed</span> * <span class="ty">Time</span>.deltaTime;
+        <span class="va">_material</span>.mainTextureOffset = <span class="kw">new</span> <span class="ty">Vector2</span>(<span class="va">_offset</span>, <span class="nu">0</span>);
+    }
+}</pre>
+    </div>
+
+    <div class="callout">
+      <span class="callout-icon">ℹ️</span>
+      <div class="callout-body"><strong>Shader Note:</strong> For the texture offset trick to work, the material must use the <em>Sprites/Default</em> or <em>Unlit/Texture</em> shader. In the Inspector, click the Material → Shader dropdown and select <strong>Unlit/Texture</strong>.</div>
+    </div>
+
+    <div class="inspector">
+      <div class="inspector-header">Inspector — Background (GameObject)</div>
+      <div class="inspector-row"><div class="inspector-key">Scroll Speed</div><div class="inspector-val yellow">0.5</div></div>
+      <div class="inspector-row"><div class="inspector-key">Order in Layer</div><div class="inspector-val">-10</div></div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SECTION 3 — PLAYER CREATION & ANIMATION
+  ══════════════════════════════════════════════════════════ -->
+  <section class="section reveal" id="s3">
+    <div class="section-header">
+      <div class="section-num">3</div>
+      <div class="section-title-group">
+        <div class="section-title">Player Creation &amp; Animation</div>
+        <div class="section-desc">Importing and slicing the sprite sheet, creating the Fly animation, converting to Prefab</div>
+      </div>
+      <div class="mark-badge">2 marks</div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 1 · Import &amp; Slice Sprite Sheet</div>
+      <div class="step-title">Setting up the Bird Sprite Sheet</div>
+      <ol class="steps-list">
+        <li>Drag your bird sprite sheet into <strong>Assets/Sprites</strong>.</li>
+        <li>Select the sprite in the Project window. In the Inspector, set <strong>Sprite Mode</strong> to <em>Multiple</em>.</li>
+        <li>Set <strong>Filter Mode</strong> to <em>Point (no filter)</em> for pixel art crispness. Click <strong>Apply</strong>.</li>
+        <li>Click <strong>Sprite Editor</strong>. In the top bar, click <strong>Slice → Type: Grid By Cell Size</strong>.</li>
+        <li>Enter the pixel size of each frame (e.g. <code>34 × 24</code> pixels). Click <strong>Slice → Apply</strong> then close.</li>
+        <li>You should see individual frames (bird_0, bird_1, bird_2) appear under the sprite asset.</li>
+      </ol>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 2 · Create Bird GameObject</div>
+      <div class="step-title">Assembling the Bird in the Scene</div>
+      <ol class="steps-list">
+        <li>Hierarchy → right-click → <strong>2D Object → Sprite</strong>. Rename to <code>Bird</code>.</li>
+        <li>Drag the first frame (<code>bird_0</code>) into the Sprite field in the Sprite Renderer.</li>
+        <li>Position: <code>(-2, 0, 0)</code>. Scale: <code>(2, 2, 1)</code>.</li>
+        <li>Set <strong>Order in Layer</strong> to <code>5</code> so the bird appears in front of pipes.</li>
+      </ol>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 3 · Create Animation</div>
+      <div class="step-title">Building the Fly Animation Clip</div>
+      <ol class="steps-list">
+        <li>Select the Bird in the Hierarchy. Open <strong>Window → Animation → Animation</strong>.</li>
+        <li>Click <strong>Create</strong>. Name it <code>BirdFly</code> and save it to <strong>Assets/Animations</strong>.</li>
+        <li>In the Animation window, click <strong>Add Property → Sprite Renderer → Sprite</strong>.</li>
+        <li>Select all bird frames from the Project panel and drag them onto the timeline.</li>
+        <li>Set the <strong>Sample Rate</strong> to <code>10</code> for a smooth flap. Click the red record dot to stop recording.</li>
+        <li>In the <strong>Animator Controller</strong> (created automatically), ensure the BirdFly state is the default (orange border).</li>
+      </ol>
+      <div class="callout success">
+        <span class="callout-icon">✓</span>
+        <div class="callout-body">The Animator component and an Animator Controller file are created automatically when you click Create in step 2. You'll find the controller at <code>Assets/Animations/Bird.controller</code>.</div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 4 · Convert to Prefab</div>
+      <div class="step-title">Saving the Bird as a Reusable Prefab</div>
+      <ol class="steps-list">
+        <li>Drag the Bird GameObject from the <strong>Hierarchy</strong> into <strong>Assets/Prefabs</strong>.</li>
+        <li>Unity will ask: choose <strong>Original Prefab</strong>.</li>
+        <li>The Hierarchy icon turns blue — the Bird is now a Prefab.</li>
+      </ol>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SECTION 4 — PHYSICS & CONTROLS
+  ══════════════════════════════════════════════════════════ -->
+  <section class="section reveal" id="s4">
+    <div class="section-header">
+      <div class="section-num">4</div>
+      <div class="section-title-group">
+        <div class="section-title">Physics &amp; Controls (Movement System)</div>
+        <div class="section-desc">Rigidbody2D, jump/flap mechanics, gravity and rotation</div>
+      </div>
+      <div class="mark-badge">2 marks</div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 1 · Add Physics Components</div>
+      <div class="step-title">Rigidbody2D Setup</div>
+      <ol class="steps-list">
+        <li>Select the Bird. <strong>Add Component → Rigidbody 2D</strong>.</li>
+        <li>Set <strong>Gravity Scale</strong> to <code>3</code>.</li>
+        <li>Set <strong>Collision Detection</strong> to <em>Continuous</em> (prevents tunnelling at speed).</li>
+        <li>Enable <strong>Freeze Rotation Z</strong> under Constraints — we'll rotate via script instead.</li>
+        <li><strong>Add Component → Circle Collider 2D</strong>. Adjust the radius to fit the bird body tightly.</li>
+      </ol>
+      <div class="inspector">
+        <div class="inspector-header">Inspector — Rigidbody 2D</div>
+        <div class="inspector-row"><div class="inspector-key">Gravity Scale</div><div class="inspector-val yellow">3</div></div>
+        <div class="inspector-row"><div class="inspector-key">Collision Detection</div><div class="inspector-val">Continuous</div></div>
+        <div class="inspector-row"><div class="inspector-key">Freeze Rotation Z</div><div class="inspector-val green">✓ Checked</div></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 2 · Bird Controller Script</div>
+      <div class="step-title">BirdController.cs — Complete Script</div>
+      <div class="step-body">Create <code>Assets/Scripts/BirdController.cs</code> and attach it to the Bird Prefab.</div>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+        <div class="code-filename">BirdController.cs</div>
+        <div class="code-lang">C#</div>
+      </div>
+<pre><span class="kw">using</span> <span class="ty">UnityEngine</span>;
+
+<span class="cm">// Controls the bird's flap jump, gravity rotation, and death state.
+// Attach to the Bird Prefab. Requires Rigidbody2D.</span>
+<span class="kw">public class</span> <span class="ty">BirdController</span> : <span class="ty">MonoBehaviour</span>
+{
+    <span class="at">[Header("Flap Settings")]</span>
+    <span class="kw">public</span>  <span class="ty">float</span>  <span class="va">flapForce</span>    = <span class="nu">7f</span>;    <span class="cm">// upward impulse on flap</span>
+    <span class="kw">public</span>  <span class="ty">float</span>  <span class="va">maxUpAngle</span>   = <span class="nu">30f</span>;   <span class="cm">// tilt up on flap</span>
+    <span class="kw">public</span>  <span class="ty">float</span>  <span class="va">maxDownAngle</span> = <span class="nu">-90f</span>;  <span class="cm">// nose-dive angle</span>
+    <span class="kw">public</span>  <span class="ty">float</span>  <span class="va">rotateSpeed</span>  = <span class="nu">10f</span>;   <span class="cm">// degrees per second tilt</span>
+
+    <span class="kw">private</span> <span class="ty">Rigidbody2D</span> <span class="va">_rb</span>;
+    <span class="kw">private</span> <span class="ty">bool</span>        <span class="va">_alive</span> = <span class="kw">false</span>; <span class="cm">// bird waits until first tap</span>
+    <span class="kw">private</span> <span class="ty">Animator</span>    <span class="va">_anim</span>;
+
+    <span class="kw">void</span> <span class="fn">Start</span>()
+    {
+        <span class="va">_rb</span>   = <span class="fn">GetComponent</span>&lt;<span class="ty">Rigidbody2D</span>&gt;();
+        <span class="va">_anim</span> = <span class="fn">GetComponent</span>&lt;<span class="ty">Animator</span>&gt;();
+
+        <span class="cm">// Freeze bird at start — it waits for first input</span>
+        <span class="va">_rb</span>.gravityScale = <span class="nu">0</span>;
+        <span class="va">_rb</span>.bodyType     = <span class="ty">RigidbodyType2D</span>.Kinematic;
+    }
+
+    <span class="kw">void</span> <span class="fn">Update</span>()
+    {
+        <span class="cm">// Detect tap/click/spacebar</span>
+        <span class="kw">bool</span> <span class="va">flapInput</span> = <span class="ty">Input</span>.GetKeyDown(<span class="ty">KeyCode</span>.Space)
+                      || <span class="ty">Input</span>.GetMouseButtonDown(<span class="nu">0</span>);
+
+        <span class="kw">if</span> (flapInput)
+        {
+            <span class="kw">if</span> (!<span class="va">_alive</span>) <span class="fn">Activate</span>();  <span class="cm">// first tap starts the game</span>
+            <span class="kw">else</span>         <span class="fn">Flap</span>();
+        }
+
+        <span class="cm">// Smooth rotation based on vertical velocity</span>
+        <span class="kw">if</span> (<span class="va">_alive</span>)
+        {
+            <span class="ty">float</span> <span class="va">targetAngle</span> = <span class="ty">Mathf</span>.Lerp(<span class="va">maxDownAngle</span>, <span class="va">maxUpAngle</span>,
+                                    (<span class="va">_rb</span>.linearVelocity.y + <span class="nu">10f</span>) / <span class="nu">20f</span>);
+            <span class="ty">float</span> <span class="va">angle</span> = <span class="ty">Mathf</span>.LerpAngle(transform.eulerAngles.z,
+                                    <span class="va">targetAngle</span>, <span class="va">rotateSpeed</span> * <span class="ty">Time</span>.deltaTime);
+            transform.rotation = <span class="ty">Quaternion</span>.Euler(<span class="nu">0</span>, <span class="nu">0</span>, <span class="va">angle</span>);
+        }
+    }
+
+    <span class="kw">void</span> <span class="fn">Activate</span>()
+    {
+        <span class="va">_alive</span>           = <span class="kw">true</span>;
+        <span class="va">_rb</span>.bodyType     = <span class="ty">RigidbodyType2D</span>.Dynamic;
+        <span class="va">_rb</span>.gravityScale = <span class="nu">3f</span>;
+        <span class="fn">Flap</span>();
+    }
+
+    <span class="kw">void</span> <span class="fn">Flap</span>()
+    {
+        <span class="cm">// Reset Y velocity so each flap feels consistent</span>
+        <span class="va">_rb</span>.linearVelocity = <span class="ty">Vector2</span>.zero;
+        <span class="va">_rb</span>.AddForce(<span class="ty">Vector2</span>.up * <span class="va">flapForce</span>, <span class="ty">ForceMode2D</span>.Impulse);
+    }
+
+    <span class="cm">// Called by colliders on pipes/ground</span>
+    <span class="kw">void</span> <span class="fn">OnCollisionEnter2D</span>(<span class="ty">Collision2D</span> <span class="va">col</span>)
+    {
+        <span class="kw">if</span> (<span class="va">_alive</span>)
+        {
+            <span class="va">_alive</span>           = <span class="kw">false</span>;
+            <span class="va">_rb</span>.linearVelocity = <span class="ty">Vector2</span>.zero;
+            <span class="va">_anim</span>.enabled     = <span class="kw">false</span>; <span class="cm">// freeze animation on death</span>
+            <span class="ty">GameManager</span>.Instance.GameOver();
+        }
+    }
+}</pre>
+    </div>
+
+    <div class="inspector">
+      <div class="inspector-header">Inspector — BirdController</div>
+      <div class="inspector-row"><div class="inspector-key">Flap Force</div><div class="inspector-val yellow">7</div></div>
+      <div class="inspector-row"><div class="inspector-key">Max Up Angle</div><div class="inspector-val yellow">30</div></div>
+      <div class="inspector-row"><div class="inspector-key">Max Down Angle</div><div class="inspector-val yellow">-90</div></div>
+      <div class="inspector-row"><div class="inspector-key">Rotate Speed</div><div class="inspector-val yellow">10</div></div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SECTION 5 — FLOOR & COLLISION
+  ══════════════════════════════════════════════════════════ -->
+  <section class="section reveal" id="s5">
+    <div class="section-header">
+      <div class="section-num">5</div>
+      <div class="section-title-group">
+        <div class="section-title">Floor &amp; Collision Setup</div>
+        <div class="section-desc">Creating the scrolling ground and adding colliders to prevent falling</div>
+      </div>
+      <div class="mark-badge">1 mark</div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 1 · Ground Objects</div>
+      <div class="step-title">Creating the Scrolling Ground</div>
+      <ol class="steps-list">
+        <li>Hierarchy → right-click → <strong>2D Object → Sprite</strong>. Rename to <code>Ground</code>.</li>
+        <li>Assign your ground/dirt texture. Set Wrap Mode to <em>Repeat</em> in Import Settings.</li>
+        <li>Position: <code>(0, -3.5, 0)</code>. Scale: <code>(20, 1.5, 1)</code> to cover the screen width.</li>
+        <li>Set <strong>Order in Layer</strong> to <code>8</code>.</li>
+        <li><strong>Add Component → Box Collider 2D</strong>. The collider defines the surface the bird lands on.</li>
+        <li>Attach the <code>BackgroundScroll</code> script (same as background) to make ground scroll. Use a slightly faster speed, e.g. <code>1.5</code>.</li>
+        <li>Optionally duplicate the Ground and offset it by +10 units on X to create a seamless dual-tile setup.</li>
+      </ol>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 2 · Death Zone</div>
+      <div class="step-title">Ceiling Collider (Optional but Recommended)</div>
+      <ol class="steps-list">
+        <li>Create an empty GameObject named <code>Ceiling</code>. Position at <code>(0, 5.5, 0)</code>.</li>
+        <li><strong>Add Component → Box Collider 2D</strong>. Set Size to <code>(30, 0.5)</code>.</li>
+        <li>This prevents the bird from flying off the top of the screen.</li>
+      </ol>
+    </div>
+
+    <div class="callout warn">
+      <span class="callout-icon">⚠️</span>
+      <div class="callout-body"><strong>Tag your layers:</strong> Select the Ground object → Tag → Add Tag → create a tag called <code>Ground</code>. Assign it. This lets the BirdController distinguish ground collisions from pipe collisions later.</div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 3 · Scrolling Ground Script</div>
+      <div class="step-title">GroundScroll.cs — Two-tile Infinite Loop</div>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+        <div class="code-filename">GroundScroll.cs</div>
+        <div class="code-lang">C#</div>
+      </div>
+<pre><span class="kw">using</span> <span class="ty">UnityEngine</span>;
+
+<span class="cm">// Attach to both Ground tile objects.
+// Tiles loop seamlessly for infinite scrolling ground.</span>
+<span class="kw">public class</span> <span class="ty">GroundScroll</span> : <span class="ty">MonoBehaviour</span>
+{
+    <span class="at">[Header("Scroll")]</span>
+    <span class="kw">public</span> <span class="ty">float</span> <span class="va">scrollSpeed</span> = <span class="nu">3f</span>;
+    <span class="kw">public</span> <span class="ty">float</span> <span class="va">resetX</span>      = <span class="nu">-20f</span>;  <span class="cm">// when to teleport tile back right</span>
+    <span class="kw">public</span> <span class="ty">float</span> <span class="va">startX</span>      = <span class="nu">20f</span>;   <span class="cm">// where to reposition</span>
+
+    <span class="kw">private</span> <span class="ty">bool</span> <span class="va">_running</span> = <span class="kw">true</span>;
+
+    <span class="kw">void</span> <span class="fn">Update</span>()
+    {
+        <span class="kw">if</span> (!<span class="va">_running</span>) <span class="kw">return</span>;
+
+        transform.position += <span class="ty">Vector3</span>.left * <span class="va">scrollSpeed</span> * <span class="ty">Time</span>.deltaTime;
+
+        <span class="cm">// Once tile has scrolled far enough left, snap it to the right</span>
+        <span class="kw">if</span> (transform.position.x &lt; <span class="va">resetX</span>)
+        {
+            <span class="ty">Vector3</span> <span class="va">pos</span>  = transform.position;
+            <span class="va">pos</span>.x         = <span class="va">startX</span>;
+            transform.position = <span class="va">pos</span>;
+        }
+    }
+
+    <span class="kw">public void</span> <span class="fn">StopScrolling</span>() => <span class="va">_running</span> = <span class="kw">false</span>;
+}</pre>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SECTION 6 — PIPES SYSTEM
+  ══════════════════════════════════════════════════════════ -->
+  <section class="section reveal" id="s6">
+    <div class="section-header">
+      <div class="section-num">6</div>
+      <div class="section-title-group">
+        <div class="section-title">Pipes System (Prefab + Movement)</div>
+        <div class="section-desc">Creating pipe prefab, adding colliders, and moving pipes via script</div>
+      </div>
+      <div class="mark-badge">1.5 marks</div>
+    </div>
+
+    <!-- Visual diagram -->
+    <div class="pipe-visual">
+      <div class="pipe-visual-bg"></div>
+      <div class="pipe-group">
+        <div class="pipe-cap-top"></div>
+        <div class="pipe-top"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:0.5rem;position:relative;z-index:1">
+        <div class="pipe-gap">← gap (pipeGap) →</div>
+        <div class="vis-bird">
+          <svg width="44" height="30" viewBox="0 0 44 30" fill="none">
+            <ellipse cx="22" cy="16" rx="14" ry="9" fill="#f5c842"/>
+            <ellipse cx="30" cy="14" rx="5.5" ry="4" fill="#fff"/>
+            <circle cx="33" cy="13" r="2.5" fill="#333"/>
+            <circle cx="33.8" cy="12.4" r="0.8" fill="#fff"/>
+            <polygon points="37,15 42,13.5 37,16.5" fill="#ff6b35"/>
+            <path d="M12 11 Q16 5 22 9" stroke="#e6a800" stroke-width="2" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="pipe-group">
+        <div class="pipe-bottom"></div>
+        <div class="pipe-cap-bottom"></div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 1 · Build Pipe Prefab</div>
+      <div class="step-title">Assembling Top and Bottom Pipes</div>
+      <ol class="steps-list">
+        <li>Hierarchy → <strong>Create Empty</strong>. Rename to <code>PipePair</code>. This is the parent object.</li>
+        <li>Inside PipePair, create two child Sprites: <code>PipeTop</code> and <code>PipeBottom</code>.</li>
+        <li>Assign the pipe sprite to both. For PipeTop, set <strong>Flip Y</strong> in Sprite Renderer to flip it upside-down.</li>
+        <li>Position <code>PipeTop</code> at roughly <code>(0, 4, 0)</code> and <code>PipeBottom</code> at <code>(0, -4, 0)</code>. The gap between them is where the bird flies.</li>
+        <li>Add <strong>Box Collider 2D</strong> to <em>both</em> child pipe objects. Resize to fit the pipe sprite exactly.</li>
+        <li>Add an empty child object named <code>ScoreTrigger</code> at position <code>(0.5, 0, 0)</code> (just past the right edge of the pipes).</li>
+        <li>Add <strong>Box Collider 2D</strong> to ScoreTrigger. Set Size to roughly <code>(0.2, 8)</code> and check <strong>Is Trigger</strong>.</li>
+        <li>Tag <code>ScoreTrigger</code> with a new tag called <code>Score</code>.</li>
+        <li>Drag <code>PipePair</code> into <strong>Assets/Prefabs</strong>. Delete it from the Hierarchy.</li>
+      </ol>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 2 · Pipe Movement Script</div>
+      <div class="step-title">PipeMove.cs</div>
+      <div class="step-body">Attach to the <strong>PipePair</strong> Prefab root.</div>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+        <div class="code-filename">PipeMove.cs</div>
+        <div class="code-lang">C#</div>
+      </div>
+<pre><span class="kw">using</span> <span class="ty">UnityEngine</span>;
+
+<span class="cm">// Moves the pipe pair left across the screen.
+// Self-destructs when off-screen to save memory.</span>
+<span class="kw">public class</span> <span class="ty">PipeMove</span> : <span class="ty">MonoBehaviour</span>
+{
+    <span class="at">[Header("Movement")]</span>
+    <span class="kw">public</span> <span class="ty">float</span> <span class="va">moveSpeed</span>    = <span class="nu">3f</span>;
+    <span class="kw">public</span> <span class="ty">float</span> <span class="va">destroyAtX</span>  = <span class="nu">-12f</span>;  <span class="cm">// destroy when this far left</span>
+
+    <span class="kw">void</span> <span class="fn">Update</span>()
+    {
+        <span class="cm">// Move left every frame</span>
+        transform.position += <span class="ty">Vector3</span>.left * <span class="va">moveSpeed</span> * <span class="ty">Time</span>.deltaTime;
+
+        <span class="cm">// Destroy the pipe pair once fully off screen left</span>
+        <span class="kw">if</span> (transform.position.x &lt; <span class="va">destroyAtX</span>)
+            <span class="ty">Destroy</span>(gameObject);
+    }
+}</pre>
+    </div>
+
+    <div class="inspector">
+      <div class="inspector-header">Inspector — PipePair Prefab</div>
+      <div class="inspector-row"><div class="inspector-key">PipeMove / Move Speed</div><div class="inspector-val yellow">3</div></div>
+      <div class="inspector-row"><div class="inspector-key">PipeMove / Destroy At X</div><div class="inspector-val yellow">-12</div></div>
+      <div class="inspector-row"><div class="inspector-key">PipeTop / Box Collider 2D</div><div class="inspector-val green">✓ Enabled, IsTrigger: OFF</div></div>
+      <div class="inspector-row"><div class="inspector-key">PipeBottom / Box Collider 2D</div><div class="inspector-val green">✓ Enabled, IsTrigger: OFF</div></div>
+      <div class="inspector-row"><div class="inspector-key">ScoreTrigger / Box Collider 2D</div><div class="inspector-val green">✓ IsTrigger: ON</div></div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SECTION 7 — PIPE SPAWNING
+  ══════════════════════════════════════════════════════════ -->
+  <section class="section reveal" id="s7">
+    <div class="section-header">
+      <div class="section-num">7</div>
+      <div class="section-title-group">
+        <div class="section-title">Pipe Spawning System</div>
+        <div class="section-desc">Spawning pipes at regular intervals with randomised Y positions</div>
+      </div>
+      <div class="mark-badge">1 mark</div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 1 · Spawner Object</div>
+      <div class="step-title">Setting Up the Pipe Spawner</div>
+      <ol class="steps-list">
+        <li>Hierarchy → <strong>Create Empty</strong>. Rename to <code>PipeSpawner</code>.</li>
+        <li>Position it off the right edge: <code>(8, 0, 0)</code>.</li>
+        <li>Create script <code>Assets/Scripts/PipeSpawner.cs</code> and attach it.</li>
+        <li>Drag the <strong>PipePair Prefab</strong> from Assets/Prefabs into the <em>Pipe Prefab</em> field in the Inspector.</li>
+      </ol>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+        <div class="code-filename">PipeSpawner.cs</div>
+        <div class="code-lang">C#</div>
+      </div>
+<pre><span class="kw">using</span> <span class="ty">UnityEngine</span>;
+
+<span class="cm">// Spawns PipePair prefabs at random heights on a timer.
+// Attach to the PipeSpawner empty GameObject at X = 8.</span>
+<span class="kw">public class</span> <span class="ty">PipeSpawner</span> : <span class="ty">MonoBehaviour</span>
+{
+    <span class="at">[Header("Spawning")]</span>
+    <span class="kw">public</span>  <span class="ty">GameObject</span>  <span class="va">pipePrefab</span>;
+    <span class="kw">public</span>  <span class="ty">float</span>       <span class="va">spawnInterval</span> = <span class="nu">2.2f</span>;   <span class="cm">// seconds between pipes</span>
+    <span class="kw">public</span>  <span class="ty">float</span>       <span class="va">minY</span>          = <span class="nu">-2.5f</span>;  <span class="cm">// min spawn height</span>
+    <span class="kw">public</span>  <span class="ty">float</span>       <span class="va">maxY</span>          = <span class="nu">2.5f</span>;   <span class="cm">// max spawn height</span>
+
+    <span class="kw">private</span> <span class="ty">float</span>       <span class="va">_timer</span>;
+    <span class="kw">private</span> <span class="ty">bool</span>        <span class="va">_active</span> = <span class="kw">false</span>;
+
+    <span class="kw">void</span> <span class="fn">Update</span>()
+    {
+        <span class="kw">if</span> (!<span class="va">_active</span>) <span class="kw">return</span>;
+
+        <span class="va">_timer</span> += <span class="ty">Time</span>.deltaTime;
+        <span class="kw">if</span> (<span class="va">_timer</span> &gt;= <span class="va">spawnInterval</span>)
+        {
+            <span class="va">_timer</span> = <span class="nu">0f</span>;
+            <span class="fn">SpawnPipe</span>();
+        }
+    }
+
+    <span class="kw">void</span> <span class="fn">SpawnPipe</span>()
+    {
+        <span class="cm">// Random height within the allowed range (variance)</span>
+        <span class="ty">float</span>    <span class="va">randomY</span>  = <span class="ty">Random</span>.Range(<span class="va">minY</span>, <span class="va">maxY</span>);
+        <span class="ty">Vector3</span>  <span class="va">spawnPos</span> = <span class="kw">new</span> <span class="ty">Vector3</span>(transform.position.x,
+                                          <span class="va">randomY</span>,
+                                          <span class="nu">0f</span>);
+        <span class="ty">Instantiate</span>(<span class="va">pipePrefab</span>, <span class="va">spawnPos</span>, <span class="ty">Quaternion</span>.identity);
+    }
+
+    <span class="cm">// Called by GameManager when the first flap is detected</span>
+    <span class="kw">public void</span> <span class="fn">StartSpawning</span>()
+    {
+        <span class="va">_active</span> = <span class="kw">true</span>;
+        <span class="va">_timer</span>  = <span class="va">spawnInterval</span>; <span class="cm">// spawn immediately on first start</span>
+    }
+
+    <span class="kw">public void</span> <span class="fn">StopSpawning</span>() => <span class="va">_active</span> = <span class="kw">false</span>;
+}</pre>
+    </div>
+
+    <div class="inspector">
+      <div class="inspector-header">Inspector — PipeSpawner</div>
+      <div class="inspector-row"><div class="inspector-key">Pipe Prefab</div><div class="inspector-val green">← drag PipePair prefab here</div></div>
+      <div class="inspector-row"><div class="inspector-key">Spawn Interval</div><div class="inspector-val yellow">2.2</div></div>
+      <div class="inspector-row"><div class="inspector-key">Min Y</div><div class="inspector-val yellow">-2.5</div></div>
+      <div class="inspector-row"><div class="inspector-key">Max Y</div><div class="inspector-val yellow">2.5</div></div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SECTION 8 — SCORING SYSTEM
+  ══════════════════════════════════════════════════════════ -->
+  <section class="section reveal" id="s8">
+    <div class="section-header">
+      <div class="section-num">8</div>
+      <div class="section-title-group">
+        <div class="section-title">Scoring System</div>
+        <div class="section-desc">Trigger-based scoring when the bird passes through each pipe gap</div>
+      </div>
+      <div class="mark-badge">0.75 mark</div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 1 · Game Manager</div>
+      <div class="step-title">GameManager.cs — Central Game State</div>
+      <div class="step-body">Create an empty GameObject named <code>GameManager</code> and attach this script. This is a <strong>Singleton</strong> — accessible from any script via <code>GameManager.Instance</code>.</div>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+        <div class="code-filename">GameManager.cs</div>
+        <div class="code-lang">C#</div>
+      </div>
+<pre><span class="kw">using</span> <span class="ty">UnityEngine</span>;
+<span class="kw">using</span> <span class="ty">UnityEngine</span>.SceneManagement;
+<span class="kw">using</span> <span class="ty">UnityEngine</span>.Events;
+
+<span class="cm">// Central game state manager. Singleton pattern.
+// Handles score, game over, and restart.</span>
+<span class="kw">public class</span> <span class="ty">GameManager</span> : <span class="ty">MonoBehaviour</span>
+{
+    <span class="kw">public static</span> <span class="ty">GameManager</span> Instance { <span class="kw">get</span>; <span class="kw">private set</span>; }
+
+    <span class="at">[Header("Events")]</span>
+    <span class="kw">public</span> <span class="ty">UnityEvent</span>        onGameStart;
+    <span class="kw">public</span> <span class="ty">UnityEvent</span>        onGameOver;
+    <span class="kw">public</span> <span class="ty">UnityEvent</span>&lt;<span class="ty">int</span>&gt;   onScoreChange;
+
+    <span class="kw">public</span>  <span class="ty">int</span>   Score       { <span class="kw">get</span>; <span class="kw">private set</span>; }
+    <span class="kw">public</span>  <span class="ty">bool</span>  IsGameOver  { <span class="kw">get</span>; <span class="kw">private set</span>; }
+    <span class="kw">public</span>  <span class="ty">bool</span>  IsStarted   { <span class="kw">get</span>; <span class="kw">private set</span>; }
+
+    <span class="kw">private</span> <span class="ty">PipeSpawner</span>  <span class="va">_spawner</span>;
+
+    <span class="kw">void</span> <span class="fn">Awake</span>()
+    {
+        <span class="kw">if</span> (Instance != <span class="kw">null</span>) { <span class="ty">Destroy</span>(gameObject); <span class="kw">return</span>; }
+        Instance = <span class="kw">this</span>;
+    }
+
+    <span class="kw">void</span> <span class="fn">Start</span>()
+    {
+        <span class="va">_spawner</span> = <span class="ty">FindObjectOfType</span>&lt;<span class="ty">PipeSpawner</span>&gt;();
+    }
+
+    <span class="cm">// Called from BirdController on first flap</span>
+    <span class="kw">public void</span> <span class="fn">StartGame</span>()
+    {
+        <span class="kw">if</span> (<span class="va">IsStarted</span>) <span class="kw">return</span>;
+        <span class="va">IsStarted</span> = <span class="kw">true</span>;
+        <span class="va">_spawner</span>?.<span class="fn">StartSpawning</span>();
+        <span class="va">onGameStart</span>?.<span class="fn">Invoke</span>();
+    }
+
+    <span class="kw">public void</span> <span class="fn">AddScore</span>(<span class="ty">int</span> <span class="va">amount</span> = <span class="nu">1</span>)
+    {
+        <span class="kw">if</span> (<span class="va">IsGameOver</span>) <span class="kw">return</span>;
+        <span class="va">Score</span> += <span class="va">amount</span>;
+        <span class="va">onScoreChange</span>?.<span class="fn">Invoke</span>(<span class="va">Score</span>);
+        <span class="ty">Debug</span>.Log(<span class="st">$"Score: {Score}"</span>);
+    }
+
+    <span class="kw">public void</span> <span class="fn">GameOver</span>()
+    {
+        <span class="kw">if</span> (<span class="va">IsGameOver</span>) <span class="kw">return</span>;
+        <span class="va">IsGameOver</span> = <span class="kw">true</span>;
+        <span class="va">_spawner</span>?.<span class="fn">StopSpawning</span>();
+        <span class="va">onGameOver</span>?.<span class="fn">Invoke</span>();
+        <span class="ty">Debug</span>.Log(<span class="st">"Game Over!"</span>);
+    }
+
+    <span class="kw">public void</span> <span class="fn">RestartGame</span>()
+    {
+        <span class="ty">SceneManager</span>.LoadScene(<span class="ty">SceneManager</span>.GetActiveScene().buildIndex);
+    }
+}</pre>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 2 · Score Trigger</div>
+      <div class="step-title">ScoreTrigger.cs — Detect Bird Passing Pipe</div>
+      <div class="step-body">Attach this to the <strong>ScoreTrigger</strong> child object inside the PipePair Prefab.</div>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+        <div class="code-filename">ScoreTrigger.cs</div>
+        <div class="code-lang">C#</div>
+      </div>
+<pre><span class="kw">using</span> <span class="ty">UnityEngine</span>;
+
+<span class="cm">// Attach to the ScoreTrigger child of PipePair.
+// Box Collider 2D must be set to Is Trigger = true.
+// Detects when the bird passes through the pipe gap.</span>
+<span class="kw">public class</span> <span class="ty">ScoreTrigger</span> : <span class="ty">MonoBehaviour</span>
+{
+    <span class="kw">private</span> <span class="ty">bool</span> <span class="va">_scored</span> = <span class="kw">false</span>;   <span class="cm">// ensure only one point per pipe</span>
+
+    <span class="kw">void</span> <span class="fn">OnTriggerEnter2D</span>(<span class="ty">Collider2D</span> <span class="va">other</span>)
+    {
+        <span class="cm">// Only score once per pipe and only for the Bird tag</span>
+        <span class="kw">if</span> (<span class="va">_scored</span>) <span class="kw">return</span>;
+        <span class="kw">if</span> (!<span class="va">other</span>.CompareTag(<span class="st">"Player"</span>)) <span class="kw">return</span>;
+
+        <span class="va">_scored</span> = <span class="kw">true</span>;
+        <span class="ty">GameManager</span>.Instance.<span class="fn">AddScore</span>();
+    }
+}</pre>
+    </div>
+
+    <div class="callout success">
+      <span class="callout-icon">✓</span>
+      <div class="callout-body"><strong>Tag setup:</strong> Make sure the Bird GameObject (and its Prefab) has the tag <code>Player</code> set in the Inspector tag dropdown at the very top.</div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       SECTION 9 — USER INTERFACE
+  ══════════════════════════════════════════════════════════ -->
+  <section class="section reveal" id="s9">
+    <div class="section-header">
+      <div class="section-num">9</div>
+      <div class="section-title-group">
+        <div class="section-title">User Interface (UI)</div>
+        <div class="section-desc">Canvas setup, score display, Game Over panel, and Restart button</div>
+      </div>
+      <div class="mark-badge">0.75 mark</div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 1 · Canvas Setup</div>
+      <div class="step-title">Creating the UI Canvas</div>
+      <ol class="steps-list">
+        <li>Hierarchy → right-click → <strong>UI → Canvas</strong>. Unity auto-creates an EventSystem too.</li>
+        <li>Select the Canvas. Set <strong>Render Mode</strong> to <em>Screen Space – Overlay</em>.</li>
+        <li>Set <strong>UI Scale Mode</strong> to <em>Scale With Screen Size</em>. Reference resolution: <code>1280 × 720</code>.</li>
+      </ol>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 2 · Score Text</div>
+      <div class="step-title">Live Score Display</div>
+      <ol class="steps-list">
+        <li>Right-click the Canvas → <strong>UI → Text – TextMeshPro</strong>. Import TMP Essentials if prompted.</li>
+        <li>Rename to <code>ScoreText</code>. Set anchors to <em>Top Center</em>.</li>
+        <li>Position: <code>(0, -50, 0)</code>. Font size: <code>72</code>. Alignment: <em>Center</em>. Default text: <code>0</code>.</li>
+        <li>Set Font Style to <em>Bold</em>. Color: white. Add a soft shadow in the Extra Settings.</li>
+      </ol>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 3 · Game Over Panel</div>
+      <div class="step-title">Game Over Overlay</div>
+      <ol class="steps-list">
+        <li>Right-click Canvas → <strong>UI → Panel</strong>. Rename to <code>GameOverPanel</code>.</li>
+        <li>Set panel color to black with ~70% alpha for a darkening overlay.</li>
+        <li>Inside it, add a TMP Text named <code>GameOverText</code>. Text: "GAME OVER". Font size 80. Centered.</li>
+        <li>Add another TMP Text: <code>FinalScoreText</code>. Text: "Score: 0". Font size 48.</li>
+        <li>Right-click GameOverPanel → <strong>UI → Button – TextMeshPro</strong>. Rename to <code>RestartButton</code>. Set button text to "TAP TO PLAY AGAIN".</li>
+        <li><strong>Disable</strong> GameOverPanel in the Inspector (uncheck the checkbox). It will be enabled by the UIManager script.</li>
+      </ol>
+    </div>
+
+    <div class="step-card">
+      <div class="step-label">Step 4 · UIManager Script</div>
+      <div class="step-title">UIManager.cs — Complete Script</div>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div>
+        <div class="code-filename">UIManager.cs</div>
+        <div class="code-lang">C#</div>
+      </div>
+<pre><span class="kw">using</span> <span class="ty">UnityEngine</span>;
+<span class="kw">using</span> <span class="ty">TMPro</span>;
+<span class="kw">using</span> <span class="ty">UnityEngine</span>.UI;
+
+<span class="cm">// Manages all on-screen UI: score counter, game over panel, restart.
+// Attach to an empty UIManager GameObject in the scene.</span>
+<span class="kw">public class</span> <span class="ty">UIManager</span> : <span class="ty">MonoBehaviour</span>
+{
+    <span class="at">[Header("HUD")]</span>
+    <span class="kw">public</span> <span class="ty">TMP_Text</span>     <span class="va">scoreText</span>;
+
+    <span class="at">[Header("Game Over")]</span>
+    <span class="kw">public</span> <span class="ty">GameObject</span>   <span class="va">gameOverPanel</span>;
+    <span class="kw">public</span> <span class="ty">TMP_Text</span>     <span class="va">finalScoreText</span>;
+    <span class="kw">public</span> <span class="ty">Button</span>       <span class="va">restartButton</span>;
+
+    <span class="kw">void</span> <span class="fn">Start</span>()
+    {
+        <span class="cm">// Hide game over panel at start</span>
+        <span class="va">gameOverPanel</span>.SetActive(<span class="kw">false</span>);
+        <span class="va">scoreText</span>.text = <span class="st">"0"</span>;
+
+        <span class="cm">// Wire up events from GameManager</span>
+        <span class="ty">GameManager</span>.Instance.onScoreChange.AddListener(<span class="fn">OnScoreChanged</span>);
+        <span class="ty">GameManager</span>.Instance.onGameOver.AddListener(<span class="fn">OnGameOver</span>);
+
+        <span class="cm">// Wire restart button</span>
+        <span class="va">restartButton</span>.onClick.AddListener(<span class="ty">GameManager</span>.Instance.RestartGame);
+    }
+
+    <span class="kw">void</span> <span class="fn">OnScoreChanged</span>(<span class="ty">int</span> <span class="va">newScore</span>)
+    {
+        <span class="va">scoreText</span>.text = <span class="va">newScore</span>.ToString();
+
+        <span class="cm">// Quick pop animation on score change</span>
+        <span class="fn">StopAllCoroutines</span>();
+        <span class="fn">StartCoroutine</span>(<span class="fn">ScorePop</span>());
+    }
+
+    <span class="ty">System.Collections.IEnumerator</span> <span class="fn">ScorePop</span>()
+    {
+        <span class="va">scoreText</span>.transform.localScale = <span class="kw">new</span> <span class="ty">Vector3</span>(<span class="nu">1.4f</span>, <span class="nu">1.4f</span>, <span class="nu">1f</span>);
+        <span class="kw">yield return new</span> <span class="ty">WaitForSeconds</span>(<span class="nu">0.08f</span>);
+        <span class="va">scoreText</span>.transform.localScale = <span class="ty">Vector3</span>.one;
+    }
+
+    <span class="kw">void</span> <span class="fn">OnGameOver</span>()
+    {
+        <span class="va">finalScoreText</span>.text = <span class="st">$"Score: {GameManager.Instance.Score}"</span>;
+        <span class="va">gameOverPanel</span>.SetActive(<span class="kw">true</span>);
+    }
+}</pre>
+    </div>
+
+    <div class="inspector">
+      <div class="inspector-header">Inspector — UIManager</div>
+      <div class="inspector-row"><div class="inspector-key">Score Text</div><div class="inspector-val green">← drag ScoreText TMP object</div></div>
+      <div class="inspector-row"><div class="inspector-key">Game Over Panel</div><div class="inspector-val green">← drag GameOverPanel</div></div>
+      <div class="inspector-row"><div class="inspector-key">Final Score Text</div><div class="inspector-val green">← drag FinalScoreText TMP</div></div>
+      <div class="inspector-row"><div class="inspector-key">Restart Button</div><div class="inspector-val green">← drag RestartButton</div></div>
+    </div>
+  </section>
+
+  <div class="section-divider"></div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       FINAL DELIVERABLES SUMMARY
+  ══════════════════════════════════════════════════════════ -->
+  <section class="section reveal" id="deliverables">
+    <div class="section-header">
+      <div class="section-num" style="background: linear-gradient(135deg,#ff6b35,#e6500a); box-shadow:0 4px 20px rgba(255,107,53,0.4)">★</div>
+      <div class="section-title-group">
+        <div class="section-title">Output Deliverables Summary</div>
+        <div class="section-desc">Everything that must be present in your submitted simulation</div>
+      </div>
+    </div>
+
+    <div class="inspector">
+      <div class="inspector-header">Scripts (Assets/Scripts)</div>
+      <div class="inspector-row"><div class="inspector-key">BackgroundScroll.cs</div><div class="inspector-val green">Section 2 — UV texture scroll</div></div>
+      <div class="inspector-row"><div class="inspector-key">BirdController.cs</div><div class="inspector-val green">Section 4 — Flap, gravity, rotation, death</div></div>
+      <div class="inspector-row"><div class="inspector-key">GroundScroll.cs</div><div class="inspector-val green">Section 5 — Looping ground tiles</div></div>
+      <div class="inspector-row"><div class="inspector-key">PipeMove.cs</div><div class="inspector-val green">Section 6 — Pipe left movement + destroy</div></div>
+      <div class="inspector-row"><div class="inspector-key">PipeSpawner.cs</div><div class="inspector-val green">Section 7 — Interval + random Y spawn</div></div>
+      <div class="inspector-row"><div class="inspector-key">ScoreTrigger.cs</div><div class="inspector-val green">Section 8 — OnTriggerEnter2D scoring</div></div>
+      <div class="inspector-row"><div class="inspector-key">GameManager.cs</div><div class="inspector-val green">Section 8 — Singleton, score, game over</div></div>
+      <div class="inspector-row"><div class="inspector-key">UIManager.cs</div><div class="inspector-val green">Section 9 — HUD, game over panel, restart</div></div>
+    </div>
+
+    <div class="inspector" style="margin-top:1rem">
+      <div class="inspector-header">Scene Objects (Hierarchy)</div>
+      <div class="inspector-row"><div class="inspector-key">Background</div><div class="inspector-val">Sprite + BackgroundScroll script</div></div>
+      <div class="inspector-row"><div class="inspector-key">Ground (×2)</div><div class="inspector-val">Sprite + BoxCollider2D + GroundScroll</div></div>
+      <div class="inspector-row"><div class="inspector-key">Ceiling</div><div class="inspector-val">Empty + BoxCollider2D</div></div>
+      <div class="inspector-row"><div class="inspector-key">Bird</div><div class="inspector-val">Sprite + Animator + Rigidbody2D + CircleCollider2D + BirdController</div></div>
+      <div class="inspector-row"><div class="inspector-key">PipeSpawner</div><div class="inspector-val">Empty GO at X=8 + PipeSpawner script</div></div>
+      <div class="inspector-row"><div class="inspector-key">GameManager</div><div class="inspector-val">Empty GO + GameManager script</div></div>
+      <div class="inspector-row"><div class="inspector-key">UIManager</div><div class="inspector-val">Empty GO + UIManager script</div></div>
+      <div class="inspector-row"><div class="inspector-key">Canvas</div><div class="inspector-val">ScoreText, GameOverPanel (with children)</div></div>
+    </div>
+
+    <div class="inspector" style="margin-top:1rem">
+      <div class="inspector-header">Prefabs (Assets/Prefabs)</div>
+      <div class="inspector-row"><div class="inspector-key">Bird.prefab</div><div class="inspector-val green">Full bird with all components</div></div>
+      <div class="inspector-row"><div class="inspector-key">PipePair.prefab</div><div class="inspector-val green">PipeTop + PipeBottom + ScoreTrigger</div></div>
+      <div class="inspector-row"><div class="inspector-key">Ground.prefab</div><div class="inspector-val green">(optional — if reusing ground tiles)</div></div>
+    </div>
+
+    <div class="inspector" style="margin-top:1rem">
+      <div class="inspector-header">What the Player Experiences</div>
+      <div class="inspector-row"><div class="inspector-key">On launch</div><div class="inspector-val">Bird hovers, background scrolls, "tap to start" implied</div></div>
+      <div class="inspector-row"><div class="inspector-key">On first tap</div><div class="inspector-val">Bird activates, pipe spawning begins, score = 0</div></div>
+      <div class="inspector-row"><div class="inspector-key">Each flap</div><div class="inspector-key">Space / left mouse click → upward impulse + rotation</div></div>
+      <div class="inspector-row"><div class="inspector-key">Passing a pipe</div><div class="inspector-val yellow">Score increments by 1, score text pops</div></div>
+      <div class="inspector-row"><div class="inspector-key">Hitting pipe/ground</div><div class="inspector-val red">Game Over panel appears with final score</div></div>
+      <div class="inspector-row"><div class="inspector-key">Restart</div><div class="inspector-val green">TAP TO PLAY AGAIN → scene reloads</div></div>
+    </div>
+
+    <div class="callout success" style="margin-top:1.5rem">
+      <span class="callout-icon">🎓</span>
+      <div class="callout-body"><strong>Submission reminder:</strong> Submit via the <strong>ODeL Portal</strong> on or before <strong>14 May 2026</strong>. Include your Unity project folder (zipped) and ensure all scenes are in the Build Settings. This is an <em>individual</em> assignment — your simulation must be your own work.</div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════
+       MARKS BREAKDOWN
+  ══════════════════════════════════════════════════════════ -->
+  <section class="section reveal">
+    <div class="section-header">
+      <div class="section-num" style="background:linear-gradient(135deg,#0d4a8a,#0a6ebd);box-shadow:0 4px 20px rgba(0,150,255,0.35);">%</div>
+      <div class="section-title-group">
+        <div class="section-title">Marks Breakdown</div>
+        <div class="section-desc">How the 10 marks are distributed across the sections</div>
+      </div>
+    </div>
+
+    <div class="inspector">
+      <div class="inspector-header">COM 433E Assignment 1 &amp; 2 — Mark Scheme</div>
+      <div class="inspector-row"><div class="inspector-key">1. Project Setup &amp; Asset Org.</div><div class="inspector-val yellow">1.00 mark</div></div>
+      <div class="inspector-row"><div class="inspector-key">2. Infinite Scrolling Background</div><div class="inspector-val yellow">1.00 mark</div></div>
+      <div class="inspector-row"><div class="inspector-key">3. Player Creation &amp; Animation</div><div class="inspector-val yellow">2.00 marks</div></div>
+      <div class="inspector-row"><div class="inspector-key">4. Physics &amp; Controls</div><div class="inspector-val yellow">2.00 marks</div></div>
+      <div class="inspector-row"><div class="inspector-key">5. Floor &amp; Collision Setup</div><div class="inspector-val yellow">1.00 mark</div></div>
+      <div class="inspector-row"><div class="inspector-key">6. Pipes System (Prefab + Move)</div><div class="inspector-val yellow">1.50 marks</div></div>
+      <div class="inspector-row"><div class="inspector-key">7. Pipe Spawning System</div><div class="inspector-val yellow">1.00 mark</div></div>
+      <div class="inspector-row"><div class="inspector-key">8. Scoring System</div><div class="inspector-val yellow">0.75 mark</div></div>
+      <div class="inspector-row"><div class="inspector-key">9. User Interface (UI)</div><div class="inspector-val yellow">0.75 mark</div></div>
+      <div class="inspector-row" style="background:rgba(61,158,61,0.15)">
+        <div class="inspector-key" style="color:var(--pipe-light);font-weight:700">TOTAL</div>
+        <div class="inspector-val" style="color:var(--pipe-light);font-size:1rem;font-weight:700">10.00 marks</div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>COM 433E · Game Design and Development · P100/101 KaRU</p>
+    <p style="margin-top:0.4rem; color: var(--pipe-light);">Flappy Bird in Unity 2D — Assignment 1 &amp; 2 Guide</p>
+  </footer>
+
+</div><!-- /wrapper -->
+
+<script>
+  // ── GENERATE STARS ──────────────────────────────────────────────
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 90; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.cssText = `
+      left: ${Math.random() * 100}%;
+      top: ${Math.random() * 70}%;
+      --dur: ${2 + Math.random() * 4}s;
+      --delay: ${Math.random() * 4}s;
+      width: ${1 + Math.random() * 2}px;
+      height: ${1 + Math.random() * 2}px;
+      opacity: ${0.3 + Math.random() * 0.7};
+    `;
+    starsEl.appendChild(s);
+  }
+
+  // ── SCROLL REVEAL ───────────────────────────────────────────────
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        observer.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.08 });
+
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
